@@ -1,0 +1,17 @@
+# Publishing is deliberate. Stage new, reviewed files by exact name.
+*
+!/.gitignore
+!/README.md
+!/index.html
+!/.github/
+!/.github/workflows/
+!/.github/workflows/pages.yml
+!/tools/
+!/tools/verify.py
+!/dev/
+!/dev/snapshots/
+!/dev/snapshots/.gitkeep
+!/stable/
+!/stable/.gitkeep
+!/keys/
+!/keys/.gitkeep

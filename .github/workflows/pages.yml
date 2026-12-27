@@ -1,0 +1,87 @@
+name: Verify APT snapshots
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.check.outputs.digest }}
+      bootstrap: ${{ steps.status.outputs.bootstrap }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate signatures, payload and immutable history
+        id: check
+        env:
+          DEV_KEY_SHA256: ${{ vars.DEV_KEY_SHA256 }}
+          DEV_SIGNER_FINGERPRINT: ${{ vars.DEV_SIGNER_FINGERPRINT }}
+        run: python3 -I -B tools/verify.py
+      - name: Prepare only the initial inactive status page
+        id: status
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          steps.check.outputs.digest == ''
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-list --count HEAD)" != 1 ]]; then exit 0; fi
+          echo "034356368f2dca5b69680c41005a09c4e0e638d1ab7cfaa3e9fc2415c7eb26b8  index.html" | sha256sum --check
+          mkdir _site
+          install -m644 index.html _site/index.html
+          echo "bootstrap=true" >> "$GITHUB_OUTPUT"
+      - name: Upload the approved Pages tree
+        if: >-
+          steps.status.outputs.bootstrap == 'true' ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+          vars.ENABLE_DEV_PAGES == 'true' && steps.check.outputs.digest != '')
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+          retention-days: 1
+
+  deploy:
+    needs: verify
+    if: >-
+      needs.verify.outputs.bootstrap == 'true' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      vars.ENABLE_DEV_PAGES == 'true' && needs.verify.outputs.digest != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Require this exact tree on the current main branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED: ${{ vars.APPROVED_DEV_TREE_SHA256 }}
+          BOOTSTRAP: ${{ needs.verify.outputs.bootstrap }}
+          ACTUAL: ${{ needs.verify.outputs.digest }}
+        run: |
+          set -euo pipefail
+          if [[ "$BOOTSTRAP" == true ]]; then
+            [[ -z "$ACTUAL" && "$GITHUB_EVENT_NAME" == push ]]
+          else
+            [[ "$ACTUAL" =~ ^[0-9a-f]{64}$ && "$APPROVED" == "$ACTUAL" ]]
+          fi
+          test "$GITHUB_SHA" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
