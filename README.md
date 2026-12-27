@@ -1,10 +1,10 @@
 # BinderOS Packages
 
-Public APT distribution infrastructure. There are currently no published packages, supported installation commands or active channels.
+Public APT distribution infrastructure. Temporary Dev test for disposable virtual machines only. The sole data-only probe updates a version marker. No system updates or supported installation commands. Do not enable this test source on a regular installation.
 
 | Channel | Planned Pages base | Suite | Status |
 | --- | --- | --- | --- |
-| Dev | `https://binderos.github.io/Packages/dev/` | `binderos-dev` | Locked until explicitly approved |
+| Dev | `https://binderos.github.io/Packages/dev/` | `binderos-dev` | Test only, temporary signing key |
 | Stable | Reserved | `binderos-stable` | Disabled and excluded from Pages |
 
 ## Review boundary

@@ -1,0 +1,9 @@
+Package: binderos-channel-probe
+Architecture: amd64
+Version: 0.1.0~dev.10
+Maintainer: BinderOS QA <qa@binderos.invalid>
+Description: BinderOS offline channel test
+Filename: pool/binderos-channel-probe_0.1.0~dev.10_amd64.deb
+Size: 580
+SHA256: e409705ef6db67a68348f14fb2201f4646fff56d435e85d3de4e4f15bff0baa3
+

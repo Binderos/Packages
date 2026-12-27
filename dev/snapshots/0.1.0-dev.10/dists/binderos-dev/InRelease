@@ -1,0 +1,20 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA256
+
+Origin: BinderOS
+Label: BinderOS Dev
+Suite: binderos-dev
+Codename: binderos-dev
+Architectures: amd64
+Components: main
+Date: Sun, 27 Dec 2026 23:06:25 GMT
+Valid-Until: Sun, 03 Jan 2027 23:06:25 GMT
+SHA256:
+ 53ce97c5a89a9436d7c8a7daec8fc7783b619abe0838a5815c402fff4d850081 308 main/binary-amd64/Packages
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYIAB0WIQRdsCkts5JNtIDi1riwVr4h5F8STwUCazGZ8QAKCRCwVr4h5F8S
+T8yqAP9O/SopkPVSWmmVyA6cqQqlRcX3S+NYz05We1cFF5ANIQD/Vg6h2fErIxaV
+oo9rJgyHs57YsEAUXR8iGFCg9K7gCQs=
+=RKoa
+-----END PGP SIGNATURE-----

@@ -190,9 +190,14 @@ def build():
     latest = versions[-1]
     for path in files(latest)[:3]:
         tree[Path("dev") / path] = read(SNAPSHOTS / latest / path)
-    tree[Path("index.html")] = (
-        '<!doctype html><html lang="en"><meta charset="utf-8"><title>BinderOS Packages</title>'
-        f'<h1>BinderOS Packages</h1><p>Dev · {latest}</p></html>\n').encode()
+    page = Path("index.html").read_text()
+    page = page.replace("No packages are available yet. No changes to your update settings are needed.",
+                        "Temporary test for disposable virtual machines only. The probe updates "
+                        "one version marker. No system updates are available. Do not enable this "
+                        "test source on your computer.")
+    page = page.replace("<dt>Dev</dt><dd>Inactive</dd>", f"<dt>Dev test</dt><dd>{latest}</dd>")
+    require(latest in page and "Temporary test" in page, "Missing test-only label")
+    tree[Path("index.html")] = page.encode()
     require(sum(map(len, tree.values())) < 900_000_000, "Pages size budget exceeded")
     manifest = "".join(f"{digest(tree[path])}  {path}\n" for path in sorted(tree))
     checksum = digest(manifest.encode())
