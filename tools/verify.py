@@ -16,6 +16,9 @@ KEY = Path("keys/dev.gpg")
 SUITE = Path("dists/binderos-dev")
 INDEX = Path("main/binary-amd64/Packages")
 PACKAGE = "binderos-channel-probe"
+SYSTEM = Path("system-dev/dists/binderos-system-dev")
+# Only the separately reviewed empty bootstrap is admitted. No system payloads.
+EMPTY_INRELEASE = "1e2b3b4d0f93721d316d36a7cfe9db189428d7deb09f635d834d4c32f65254fb"
 NUMBER = r"(?:0|[1-9][0-9]*)"
 BASE = {"index.html", "README.md", ".gitignore", ".github/workflows/pages.yml", "tools/verify.py",
         "dev/snapshots/.gitkeep", "keys/.gitkeep", "stable/.gitkeep"}
@@ -62,6 +65,7 @@ def inventory():
     allowed = BASE.copy()
     if versions:
         allowed.add(str(KEY))
+        allowed.update(str(SYSTEM / file) for file in ("InRelease", "Release", INDEX))
     for version in versions:
         allowed.update(str(SNAPSHOTS / version / file) for file in files(version))
     require(actual == allowed, "Unexpected or missing repository files")
@@ -80,7 +84,7 @@ def history(versions):
     if not git("rev-parse", "--revs-only", "HEAD"):
         require(not versions, "Uncommitted archive")
         return
-    require(not git("diff", "--name-only", "HEAD", "--", "dev", "keys", "stable"),
+    require(not git("diff", "--name-only", "HEAD", "--", "dev", "keys", "stable", "system-dev"),
             "Uncommitted archive changes")
     require(git("rev-parse", "--is-shallow-repository") == ["false"], "Full history required")
     before = {}
@@ -167,6 +171,26 @@ def verify(version, current, fp, home):
     return deb
 
 
+def empty_system(fp, home):
+    signed = SYSTEM / "InRelease"
+    release = read(SYSTEM / "Release")
+    require(digest(read(signed)) == EMPTY_INRELEASE, "Unapproved system index")
+    signature(signed, release, fp, home)
+    index = SYSTEM / INDEX
+    require(index.is_file() and not index.is_symlink() and index.stat().st_size == 0,
+            "The Dev system channel must be empty")
+    lines = release.decode("ascii").splitlines()
+    require(len(lines) == 10 and lines[:6] == [
+        "Origin: BinderOS", "Label: BinderOS System Dev", "Suite: binderos-system-dev",
+        "Codename: binderos-system-dev", "Architectures: amd64", "Components: main"
+    ] and lines[8:] == ["SHA256:", f" {digest(b'')} 0 {INDEX}"], "Wrong empty Dev release")
+    start = parsedate_to_datetime(lines[6].removeprefix("Date: "))
+    end = parsedate_to_datetime(lines[7].removeprefix("Valid-Until: "))
+    require(start <= datetime.now(timezone.utc) < end <= start + timedelta(days=7),
+            "System test index expired")
+    return {signed: read(signed), SYSTEM / "Release": release, index: b""}
+
+
 def build():
     os.chdir(ROOT)
     versions = inventory()
@@ -184,6 +208,7 @@ def build():
             "--no-autostart", "--no-default-keyring", "--keyring", KEY.resolve(),
             "--export-options", "export-minimal", "--export", fp], timeout=15)
         require(key == exported, "Expected only the approved minimal public key")
+        tree.update(empty_system(fp, home))
         for version in versions:
             deb = verify(version, version == versions[-1], fp, home)
             tree[Path("dev/pool") / deb.name] = read(deb)
