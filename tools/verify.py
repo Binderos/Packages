@@ -17,10 +17,12 @@ SUITE = Path("dists/binderos-dev")
 INDEX = Path("main/binary-amd64/Packages")
 PACKAGE = "binderos-channel-probe"
 SYSTEM = Path("system-dev/dists/binderos-system-dev")
-# Admit exactly the reviewed live-session update. Keep the probe separate.
-SYSTEM_DEB = Path("system-dev/pool/binderos-system_0.1.0~dev.16_amd64.deb")
-SYSTEM_SHA = "1f862fd98a70d1e8fb65617c94b188bf81432d4e29fa74d168cf5b45149edc12"
-SYSTEM_INRELEASE = "aad7b0d8f86ee5c505c877529c3964ba2004f8a29dd5dc57129d5ac59943ac45"
+# Keep the earlier immutable Live payload separate from the current signed index.
+OLD_DEB = Path("system-dev/pool/binderos-system_0.1.0~dev.16_amd64.deb")
+OLD_SHA = "1f862fd98a70d1e8fb65617c94b188bf81432d4e29fa74d168cf5b45149edc12"
+SYSTEM_DEB = Path("system-dev/pool/binderos-system_0.1.0~dev.22_amd64.deb")
+SYSTEM_SHA = "69b176258f305f9ebeb33d411f7c93533b0b13a3ab81b8e66a213edf5cb412aa"
+SYSTEM_INRELEASE = "a12ee4d097a3a33f1c5979f0ca33ac14df07c973937f7be2e877f82e58cb84c8"
 NUMBER = r"(?:0|[1-9][0-9]*)"
 BASE = {"index.html", "README.md", ".gitignore", ".github/workflows/pages.yml", "tools/verify.py",
         "dev/snapshots/.gitkeep", "keys/.gitkeep", "stable/.gitkeep"}
@@ -66,7 +68,7 @@ def inventory():
     versions = sorted((p.name for p in SNAPSHOTS.iterdir() if p.is_dir()), key=sequence)
     allowed = BASE.copy()
     if versions:
-        allowed.update((str(KEY), str(SYSTEM_DEB)))
+        allowed.update((str(KEY), str(OLD_DEB), str(SYSTEM_DEB)))
         allowed.update(str(SYSTEM / file) for file in ("InRelease", "Release", INDEX))
     for version in versions:
         allowed.update(str(SNAPSHOTS / version / file) for file in files(version))
@@ -179,13 +181,15 @@ def system_archive(fp, home):
     require(digest(read(signed)) == SYSTEM_INRELEASE, "Unapproved system index")
     signature(signed, release, fp, home)
     index = SYSTEM / INDEX
+    previous = read(OLD_DEB, 100000)
+    require(digest(previous) == OLD_SHA, "Modified earlier Live package")
     payload = read(SYSTEM_DEB, 100000)
     require(digest(payload) == SYSTEM_SHA, "Unreviewed system binary")
     control = subprocess.check_output(["dpkg-deb", "-f", SYSTEM_DEB]).rstrip()
     packages = read(index)
     marker = (f"Filename: pool/{SYSTEM_DEB.name}\nSize: {len(payload)}\nSHA256: {SYSTEM_SHA}\n\n")
     require(packages == control + b"\n" + marker.encode() and control.startswith(
-        b"Package: binderos-system\nVersion: 0.1.0~dev.16\nArchitecture: amd64\n"),
+        b"Package: binderos-system\nVersion: 0.1.0~dev.22\nX-BinderOS-Apps: "),
         "System package does not match the reviewed release")
     lines = release.decode("ascii").splitlines()
     require(len(lines) == 10 and lines[:6] == [
@@ -196,7 +200,7 @@ def system_archive(fp, home):
     end = parsedate_to_datetime(lines[7].removeprefix("Valid-Until: "))
     require(start <= datetime.now(timezone.utc) < end <= start + timedelta(days=7),
             "System test index expired")
-    return {signed: read(signed), SYSTEM / "Release": release, index: packages, SYSTEM_DEB: payload}
+    return {signed: read(signed), SYSTEM / "Release": release, index: packages, SYSTEM_DEB: payload, OLD_DEB: previous}
 
 
 def build():
@@ -225,10 +229,9 @@ def build():
         tree[Path("dev") / path] = read(SNAPSHOTS / latest / path)
     page = Path("index.html").read_text()
     page = page.replace("No packages are available yet. No changes to your update settings are needed.",
-                        "Temporary test for BinderOS Dev.15 live sessions only. Dev.16 shows Bluetooth "
-                        "names as they become available. Changes are lost at shutdown. The separate "
-                        "VM probe only updates a marker. Do not use either source on installed systems.")
-    page = page.replace("<dt>Dev</dt><dd>Inactive</dd>", f"<dt>Dev live</dt><dd>0.1.0-dev.16</dd><dt>VM probe</dt><dd>{latest}</dd>")
+                        "Temporary test for installed BinderOS Dev.20. Dev.22 adds password-based sudo "
+                        "for administrators via Debian Security. The separate VM probe is for QA only.")
+    page = page.replace("<dt>Dev</dt><dd>Inactive</dd>", f"<dt>Dev</dt><dd>0.1.0-dev.22</dd><dt>VM probe</dt><dd>{latest}</dd>")
     require(latest in page and "Temporary test" in page, "Missing test-only label")
     tree[Path("index.html")] = page.encode()
     require(sum(map(len, tree.values())) < 900_000_000, "Pages size budget exceeded")
