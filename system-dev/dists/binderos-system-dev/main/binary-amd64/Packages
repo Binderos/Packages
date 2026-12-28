@@ -1,0 +1,13 @@
+Package: binderos-system
+Version: 0.1.0~dev.16
+Architecture: amd64
+Maintainer: BinderOS <build@binderos.invalid>
+Installed-Size: 250
+Depends: bluez, libgtk-3-0t64
+Description: BinderOS Dev.15 live session only - Bluetooth names
+ Show device and adapter names as they become available.
+ Close and reopen Bluetooth. Changes are lost at shutdown.
+Filename: pool/binderos-system_0.1.0~dev.16_amd64.deb
+Size: 89176
+SHA256: 1f862fd98a70d1e8fb65617c94b188bf81432d4e29fa74d168cf5b45149edc12
+

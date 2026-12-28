@@ -1,15 +1,16 @@
 # BinderOS Packages
 
-Public APT distribution infrastructure. Temporary Dev test for disposable virtual machines only. The sole data-only probe updates a version marker. No system updates or supported installation commands. Do not enable this test source on a regular installation.
+Temporary Dev test for the original BinderOS Dev.15 live session only. Dev.16 improves Bluetooth names. Check Dev in Software, then explicitly install binderos-system in Packages and reopen Bluetooth. This first live desktop was not registered with dpkg. Changes disappear at shutdown. Installed systems may see a candidate but the live package refuses to unpack there. Do not enable either test source on other systems.
 
 | Channel | Planned Pages base | Suite | Status |
 | --- | --- | --- | --- |
-| Dev | `https://binderos.github.io/Packages/dev/` | `binderos-dev` | Test only, temporary signing key |
+| Dev live | `https://binderos.github.io/Packages/system-dev/` | `binderos-system-dev` | Signed live-only Bluetooth test |
+| VM probe | `https://binderos.github.io/Packages/dev/` | `binderos-dev` | Test only, temporary signing key |
 | Stable | Reserved | `binderos-stable` | Disabled and excluded from Pages |
 
 ## Review boundary
 
-Everything pushed here is public immediately, including pull requests and Git history. Before sending **any** input, obtain publication approval for its contents, licensing, signer and digest. Never send source trees, build logs, credentials, signing keys or unreviewed packages. This repository verifies signatures. Signing happens separately. The only supported payload is a reviewed data-only probe for amd64. No system or kernel packages.
+Everything pushed here is public immediately, including pull requests and Git history. Before sending **any** input, obtain publication approval for its contents, licensing, signer and digest. Never send source trees, build logs, credentials, signing keys or unreviewed packages. This repository verifies signatures. Signing happens separately. The isolated probe remains data-only. The system archive admits only the pinned Dev.16 amd64 live update and its signed metadata. No kernel packages.
 
 Each new Dev snapshot is one immutable commit under `dev/snapshots/<version>/`. The directory name is the exact public Dev version derived from the signed Debian version. Include only the following files.
 
