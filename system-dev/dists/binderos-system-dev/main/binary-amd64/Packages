@@ -1,12 +1,12 @@
 Package: binderos-system
-Version: 0.1.0~dev.22
-X-BinderOS-Apps: accounts=0.1.0 archive=0.1.0 audio=0.1.0 bluetooth=0.1.0 calendar=0.1.0 editor=0.1.0 files=0.1.0 image=0.1.0 launcher=0.1.0 network=0.1.0 packages=0.1.0 power=0.1.0 quick=0.1.0 region=0.1.0 settings=0.1.0 software=0.1.0 tasks=0.1.0
+Version: 0.1.0~dev.23
+X-BinderOS-Apps: accounts=0.1.0 archive=0.1.0 audio=0.1.0 bluetooth=0.1.0 calendar=0.1.0 editor=0.1.0 files=0.2.0 image=0.1.0 launcher=0.1.0 network=0.1.0 packages=0.1.0 power=0.1.0 quick=0.1.0 region=0.1.0 settings=0.1.0 software=0.1.0 tasks=0.1.0
 Architecture: amd64
 Maintainer: BinderOS <build@binderos.invalid>
-Depends: apt, libgtk-3-0t64, systemd, polkitd, bash, network-manager, dunst, sudo (>= 1.9.16p2-3+deb13u9)
-Installed-Size: 262
+Depends: apt, libgtk-3-0t64, systemd, polkitd, bash, network-manager, dunst, sudo (>= 1.9.16p2-3+deb13u9), bubblewrap (>= 0.12.0-1~deb13u1)
+Installed-Size: 285
 Description: BinderOS desktop applications and update checks
-Filename: pool/binderos-system_0.1.0~dev.22_amd64.deb
-Size: 93172
-SHA256: 69b176258f305f9ebeb33d411f7c93533b0b13a3ab81b8e66a213edf5cb412aa
+Filename: pool/binderos-system_0.1.0~dev.23_amd64.deb
+Size: 101820
+SHA256: 0a4f680e7b239472b56ec2d71656b6d814af86dcbe699b4ae57ddd69f77406b6
 
