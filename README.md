@@ -1,16 +1,16 @@
 # BinderOS Packages
 
-Temporary Dev.23 update for installed BinderOS Dev.20 and Dev.22 systems. In Software → Updates, check for updates and select Install next to BinderOS. Review the upgrade of binderos-system (Files 0.2.0) and installation of bubblewrap from Debian. Dev.20 also receives sudo from Debian Security. No removals are expected. Administrators can use their own password for sudo. The separate VM probe is for isolated tests only.
+Temporary Dev.24 update for installed BinderOS Dev.23. In Software → Updates, check for updates, review binderos-system and choose Install. No removal or kernel change is expected. Restart to detect input devices. Dev.23 may require temporarily disabling a separate third-party repository for this first check. Restore it after the update. Never disable verification. See [module sources and notices](https://binderos.github.io/Packages/system-dev/sources/dev24/README.txt).
 
 | Channel | Planned Pages base | Suite | Status |
 | --- | --- | --- | --- |
-| Dev | `https://binderos.github.io/Packages/system-dev/` | `binderos-system-dev` | Signed Dev.23 system update |
+| Dev | `https://binderos.github.io/Packages/system-dev/` | `binderos-system-dev` | Signed Dev.24 system update |
 | VM probe | `https://binderos.github.io/Packages/dev/` | `binderos-dev` | Test only, temporary signing key |
 | Stable | Reserved | `binderos-stable` | Disabled and excluded from Pages |
 
 ## Review boundary
 
-Everything pushed here is public immediately, including pull requests and Git history. Before sending **any** input, obtain publication approval for its contents, licensing, signer and digest. Never send source trees, build logs, credentials, signing keys or unreviewed packages. This repository verifies signatures. Signing happens separately. The isolated probe remains data-only. The system archive admits only the pinned Dev.23 amd64 update and its signed metadata in the current index. The earlier Dev.16 and Dev.22 packages remain unchanged in the pool. No kernel packages.
+Everything pushed here is public immediately, including pull requests and Git history. Before sending **any** input, obtain publication approval for its contents, licensing, signer and digest. Never send source trees, build logs, credentials, signing keys or unreviewed packages. This repository verifies signatures. Signing happens separately. The isolated probe remains data-only. The system archive admits only the pinned Dev.24 amd64 update and its signed metadata in the current index. The earlier Dev.16, Dev.22 and Dev.23 packages remain unchanged in the pool. The four GPL-2 input modules are included with the system update. Pages verifies and mirrors the corresponding Debian sources before deployment. No kernel image or firmware.
 
 Each new Dev snapshot is one immutable commit under `dev/snapshots/<version>/`. The directory name is the exact public Dev version derived from the signed Debian version. Include only the following files.
 

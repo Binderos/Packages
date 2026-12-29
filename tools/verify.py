@@ -22,9 +22,11 @@ OLD_DEB = Path("system-dev/pool/binderos-system_0.1.0~dev.16_amd64.deb")
 OLD_SHA = "1f862fd98a70d1e8fb65617c94b188bf81432d4e29fa74d168cf5b45149edc12"
 PREVIOUS_DEB = Path("system-dev/pool/binderos-system_0.1.0~dev.22_amd64.deb")
 PREVIOUS_SHA = "69b176258f305f9ebeb33d411f7c93533b0b13a3ab81b8e66a213edf5cb412aa"
-SYSTEM_DEB = Path("system-dev/pool/binderos-system_0.1.0~dev.23_amd64.deb")
-SYSTEM_SHA = "0a4f680e7b239472b56ec2d71656b6d814af86dcbe699b4ae57ddd69f77406b6"
-SYSTEM_INRELEASE = "db35ec621b333e53cd71259a3cdadbbb8d4cb87ebbf717c03f64d222ded7c7d9"
+DEV23_DEB = Path("system-dev/pool/binderos-system_0.1.0~dev.23_amd64.deb")
+DEV23_SHA = "0a4f680e7b239472b56ec2d71656b6d814af86dcbe699b4ae57ddd69f77406b6"
+SYSTEM_DEB = Path("system-dev/pool/binderos-system_0.1.0~dev.24_amd64.deb")
+SYSTEM_SHA = "454a5f56de92985df8fa2fb7e4b68dd7ac7384b5386e6b9ae224417d5f94cc86"
+SYSTEM_INRELEASE = "409fcc207979936aa73621a2cc05ae5c2c850128bb793d8cfeb91d00ed4d7b9e"
 NUMBER = r"(?:0|[1-9][0-9]*)"
 BASE = {"index.html", "README.md", ".gitignore", ".github/workflows/pages.yml", "tools/verify.py",
         "dev/snapshots/.gitkeep", "keys/.gitkeep", "stable/.gitkeep"}
@@ -70,7 +72,7 @@ def inventory():
     versions = sorted((p.name for p in SNAPSHOTS.iterdir() if p.is_dir()), key=sequence)
     allowed = BASE.copy()
     if versions:
-        allowed.update((str(KEY), str(OLD_DEB), str(PREVIOUS_DEB), str(SYSTEM_DEB)))
+        allowed.update((str(KEY), str(OLD_DEB), str(PREVIOUS_DEB), str(DEV23_DEB), str(SYSTEM_DEB)))
         allowed.update(str(SYSTEM / file) for file in ("InRelease", "Release", INDEX))
     for version in versions:
         allowed.update(str(SNAPSHOTS / version / file) for file in files(version))
@@ -187,13 +189,15 @@ def system_archive(fp, home):
     require(digest(previous) == OLD_SHA, "Modified earlier Live package")
     prior = read(PREVIOUS_DEB, 100000)
     require(digest(prior) == PREVIOUS_SHA, "Modified Dev.22 package")
-    payload = read(SYSTEM_DEB, 101820)
+    dev23 = read(DEV23_DEB, 101820)
+    require(digest(dev23) == DEV23_SHA, "Modified Dev.23 package")
+    payload = read(SYSTEM_DEB, 275376)
     require(digest(payload) == SYSTEM_SHA, "Unreviewed system binary")
     control = subprocess.check_output(["dpkg-deb", "-f", SYSTEM_DEB]).rstrip()
     packages = read(index)
     marker = (f"Filename: pool/{SYSTEM_DEB.name}\nSize: {len(payload)}\nSHA256: {SYSTEM_SHA}\n\n")
     require(packages == control + b"\n" + marker.encode() and control.startswith(
-        b"Package: binderos-system\nVersion: 0.1.0~dev.23\nX-BinderOS-Apps: "),
+        b"Package: binderos-system\nVersion: 0.1.0~dev.24\nReplaces: binderos-platform (<< 0.1.0~dev.24)\nX-BinderOS-Apps: "),
         "System package does not match the reviewed release")
     lines = release.decode("ascii").splitlines()
     require(len(lines) == 10 and lines[:6] == [
@@ -204,7 +208,60 @@ def system_archive(fp, home):
     end = parsedate_to_datetime(lines[7].removeprefix("Valid-Until: "))
     require(start <= datetime.now(timezone.utc) < end <= start + timedelta(days=7),
             "System test index expired")
-    return {signed: read(signed), SYSTEM / "Release": release, index: packages, SYSTEM_DEB: payload, OLD_DEB: previous, PREVIOUS_DEB: prior}
+    return {signed: read(signed), SYSTEM / "Release": release, index: packages, SYSTEM_DEB: payload, OLD_DEB: previous, PREVIOUS_DEB: prior, DEV23_DEB: dev23}
+
+
+# Mirror all corresponding Debian source files next to the binary.
+# No code from these archives is run. Missing or changed inputs stop Pages.
+SOURCE = Path("system-dev/sources/dev24")
+LINUX = {
+    "linux_7.3.8-1~bpo13+1.debian.tar.xz": (1567268, "3b3b62a22439326d27c5dd267311471c89578a748dfebbc2b25291328ff0f11f"),
+    "linux_7.3.8-1~bpo13+1.dsc": (147047, "2a0129227d3d65d52d306be16f645dd4d1e0610f35225c7a73748e41050d3700"),
+    "linux_7.3.8.orig.tar.xz": (166017576, "f9be298f48c1a56efb1ca6acd797b03c639f7d50c49637ea77de1ed97fc58a3c"),
+}
+
+
+def module_sources():
+    tree = {}
+    for name, (size, checksum) in LINUX.items():
+        data = subprocess.check_output(["curl", "-q", "--proto", "=https", "-fsS", "--retry", "2",
+                                        "--max-time", "180", "--max-filesize", str(size),
+                                        "https://deb.debian.org/debian/pool/main/l/linux/" + name])
+        require(len(data) == size and digest(data) == checksum, "Debian source mismatch")
+        tree[SOURCE / name] = data
+    data = subprocess.check_output(["dpkg-deb", "--fsys-tarfile", SYSTEM_DEB])
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tar:
+        for name in ("GPL-2", "copyright.linux", "kernel.config"):
+            item = tar.getmember("./usr/share/doc/binderos-system/" + name)
+            require(item.isreg(), "Missing input driver notices")
+            tree[SOURCE / name] = tar.extractfile(item).read()
+    prefix = "https://binderos.github.io/Packages/system-dev/sources/dev24/"
+    guide = """BinderOS Dev.24 input modules · Linux GPL version 2
+
+Unmodified rmi_core, rmi_smbus, hid-rmi and synaptics_i2c modules from
+Debian linux-modules-7.3.8+deb13-amd64_7.3.8-1~bpo13+1_amd64.deb
+SHA256 b6e5eabff8717b407b9720d3adbe012ffdc704a360b8888482777a0622264aa6
+No firmware or kernel image is distributed in this update.
+
+Download the descriptor and both archives below to one directory.
+In an isolated Debian environment use:
+  dpkg-source -x linux_7.3.8-1~bpo13+1.dsc
+Consult debian/control for build dependencies and debian/rules for the
+Debian amd64 build. The original source, patches, configuration, scripts,
+copyright notices and GPL-2 license are included here. Build the binary
+packages using dpkg-buildpackage -us -uc -b for amd64. New builds need
+not reproduce the original signature. BinderOS copies the four .ko.xz
+files unchanged from kernel/drivers/input/rmi4, kernel/drivers/input/mouse
+and kernel/drivers/hid in the Debian module tree to the same ABI under
+/usr/lib/modules/7.3.8+deb13-amd64/updates/binderos/ (mode 0644).
+The installation command regenerating the index is depmod -a 7.3.8+deb13-amd64.
+No automatic activation or boot image change.
+
+SHA256 and direct downloads
+"""
+    tree[SOURCE / "README.txt"] = (guide + "".join(
+        f"{digest(blob)}  {prefix}{path.name}\n" for path, blob in sorted(tree.items()))).encode()
+    return tree
 
 
 def build():
@@ -225,6 +282,7 @@ def build():
             "--export-options", "export-minimal", "--export", fp], timeout=15)
         require(key == exported, "Expected only the approved minimal public key")
         tree.update(system_archive(fp, home))
+        tree.update(module_sources())
         for version in versions:
             deb = verify(version, version == versions[-1], fp, home)
             tree[Path("dev/pool") / deb.name] = read(deb)
@@ -233,9 +291,12 @@ def build():
         tree[Path("dev") / path] = read(SNAPSHOTS / latest / path)
     page = Path("index.html").read_text()
     page = page.replace("No packages are available yet. No changes to your update settings are needed.",
-                        "Temporary test for installed BinderOS Dev.20 and Dev.22. Dev.23 updates Files and adds "
-                        "bubblewrap from Debian. Dev.20 also receives sudo. The separate VM probe is for QA only.")
-    page = page.replace("<dt>Dev</dt><dd>Inactive</dd>", f"<dt>Dev</dt><dd>0.1.0-dev.23</dd><dt>VM probe</dt><dd>{latest}</dd>")
+                        'Temporary test for installed BinderOS Dev.23. Dev.24 adds driver support for Synaptics '
+                        'input devices and fixes update checks with separately signed repositories. Restart after '
+                        'updating. No firmware or kernel image. '
+                        '<a href="system-dev/sources/dev24/README.txt">Linux module sources and notices</a>. '
+                        'The separate VM probe is for QA only.')
+    page = page.replace("<dt>Dev</dt><dd>Inactive</dd>", f"<dt>Dev</dt><dd>0.1.0-dev.24</dd><dt>VM probe</dt><dd>{latest}</dd>")
     require(latest in page and "Temporary test" in page, "Missing test-only label")
     tree[Path("index.html")] = page.encode()
     require(sum(map(len, tree.values())) < 900_000_000, "Pages size budget exceeded")
