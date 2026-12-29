@@ -1,13 +1,13 @@
 Package: binderos-system
-Version: 0.1.0~dev.27
-Replaces: binderos-platform (<< 0.1.0~dev.27)
-X-BinderOS-Apps: accounts=0.1.1 archive=0.1.1 audio=0.1.3 bluetooth=0.1.3 calculator=0.1.1 calendar=0.2.2 devices=0.1.2 drives=0.1.1 editor=0.2.2 files=0.3.2 image=0.2.2 launcher=0.1.0 logs=0.1.1 network=0.1.3 packages=0.3.1 power=0.1.3 printers=0.1.2 quick=0.1.2 region=0.1.1 screenshot=0.1.2 settings=0.2.1 software=0.1.3 tasks=0.1.1
+Version: 0.1.0~dev.28
+Replaces: binderos-platform (<< 0.1.0~dev.28)
+X-BinderOS-Apps: accounts=0.1.1 archive=0.1.1 audio=0.1.3 bluetooth=0.1.3 calculator=0.1.1 calendar=0.2.2 devices=0.1.2 drives=0.1.1 editor=0.2.3 files=0.3.2 image=0.2.3 launcher=0.1.0 logs=0.1.1 network=0.1.3 packages=0.3.1 power=0.1.3 printers=0.1.2 quick=0.1.2 region=0.1.1 screenshot=0.1.2 settings=0.2.1 software=0.1.3 tasks=0.1.1
 Architecture: amd64
 Maintainer: BinderOS <build@binderos.invalid>
 Depends: apt, libgtk-3-0t64, systemd, polkitd, bash, network-manager, dunst, sudo (>= 1.9.16p2-3+deb13u9), bubblewrap (>= 0.12.0-1~deb13u1), kmod, binderos-linux-7.3.8+deb13-amd64
-Installed-Size: 955
+Installed-Size: 967
 Description: BinderOS desktop applications and update checks
-Filename: pool/binderos-system_0.1.0~dev.27_amd64.deb
-Size: 330400
-SHA256: da35ae15fbd7d702223a0be2f4bed8218bb89583ed5b49c10c64c7a418d661ce
+Filename: pool/binderos-system_0.1.0~dev.28_amd64.deb
+Size: 332484
+SHA256: d55efc6264bf5f6386d56f403ea86b486645b584364bf12f245c2ba601238687
 
