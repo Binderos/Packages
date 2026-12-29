@@ -1,13 +1,13 @@
 Package: binderos-system
-Version: 0.1.0~dev.29
-Replaces: binderos-platform (<< 0.1.0~dev.29)
-X-BinderOS-Apps: accounts=0.1.1 archive=0.1.1 audio=0.1.3 bluetooth=0.1.3 calculator=0.1.1 calendar=0.2.2 devices=0.1.2 drives=0.1.1 editor=0.2.3 files=0.3.3 image=0.2.3 launcher=0.1.0 logs=0.1.1 network=0.1.3 packages=0.3.1 power=0.1.3 printers=0.1.2 quick=0.1.2 region=0.1.1 screenshot=0.1.2 settings=0.2.1 software=0.1.3 tasks=0.1.1
+Version: 0.1.0~dev.30
+Replaces: binderos-platform (<< 0.1.0~dev.30)
+X-BinderOS-Apps: accounts=0.1.1 archive=0.1.1 audio=0.1.3 bluetooth=0.1.3 calculator=0.1.1 calendar=0.2.2 devices=0.1.3 drives=0.1.2 editor=0.2.3 files=0.3.3 image=0.2.3 launcher=0.1.0 logs=0.1.1 network=0.1.3 packages=0.3.1 power=0.1.3 printers=0.1.2 quick=0.1.2 region=0.1.1 screenshot=0.1.2 settings=0.2.2 software=0.1.4 tasks=0.1.1
 Architecture: amd64
 Maintainer: BinderOS <build@binderos.invalid>
-Depends: apt, libgtk-3-0t64, systemd, polkitd, bash, network-manager, dunst, sudo (>= 1.9.16p2-3+deb13u9), bubblewrap (>= 0.12.0-1~deb13u1), fonts-noto-color-emoji (>= 2.051-0+deb13u1), kmod, binderos-linux-7.3.8+deb13-amd64
-Installed-Size: 971
+Depends: apt, libgtk-3-0t64, systemd, polkitd, bash, network-manager, dunst, sudo (>= 1.9.16p2-3+deb13u9), bubblewrap (>= 0.12.0-1~deb13u1), fonts-noto-color-emoji (>= 2.051-0+deb13u1), dosfstools, e2fsprogs, exfatprogs, ntfs-3g, kmod, binderos-linux-7.3.8+deb13-amd64
+Installed-Size: 25668
 Description: BinderOS desktop applications and update checks
-Filename: pool/binderos-system_0.1.0~dev.29_amd64.deb
-Size: 335880
-SHA256: 0f683e8ae90a410a8ffafb6fd5c47420d72182e9a2f2c7a04e853348034d736c
+Filename: pool/binderos-system_0.1.0~dev.30_amd64.deb
+Size: 10163864
+SHA256: 5256e79a6943cc22423fd13d95dddcb7fa2f4ad3359739ae60b9acc7a52e11ee
 
