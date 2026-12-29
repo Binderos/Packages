@@ -199,8 +199,8 @@ def system_archive(fp, home, version, current, expected, expiry):
     require(digest(dev23) == DEV23_SHA, "Modified Dev.23 package")
     payload = read(SYSTEM_DEB, 275376)
     require(digest(payload) == SYSTEM_SHA, "Unreviewed system binary")
-    require(digest(read(current,2097152)) == expected, "Wrong approved SHA256")
-    pool = {p:read(p,2097152) for p in Path("system-dev/pool").glob("*.deb")}
+    require(digest(read(current,10485760)) == expected, "Wrong approved SHA256")
+    pool = {p:read(p,10485760) for p in Path("system-dev/pool").glob("*.deb")}
     control = subprocess.check_output(["dpkg-deb", "-f", current]).rstrip()
     packages = read(index)
     marker = (f"Filename: pool/{current.name}\nSize: {len(pool[current])}\nSHA256: {expected}\n\n")

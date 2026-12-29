@@ -80,7 +80,7 @@ jobs:
           base=https://binderos.github.io/Packages/system-dev
           dist=dists/binderos-system-dev
           matches() {
-            curl -qfsS --proto '=https' --max-time 25 --max-filesize 2097152 "$base/$1" |
+            curl -qfsS --proto '=https' --max-time 25 --max-filesize 10485760 "$base/$1" |
               sha256sum | grep -q "^$2 "
           }
           for attempt in {1..20}; do
