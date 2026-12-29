@@ -4,6 +4,7 @@ from email.utils import parsedate_to_datetime
 from hashlib import sha256
 from pathlib import Path
 import io
+import sys
 import os
 import re
 import subprocess
@@ -11,6 +12,8 @@ import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT / 'tools'))
+from approval import approval, GUIDE
 SNAPSHOTS = Path("dev/snapshots")
 KEY = Path("keys/dev.gpg")
 SUITE = Path("dists/binderos-dev")
@@ -26,7 +29,6 @@ DEV23_DEB = Path("system-dev/pool/binderos-system_0.1.0~dev.23_amd64.deb")
 DEV23_SHA = "0a4f680e7b239472b56ec2d71656b6d814af86dcbe699b4ae57ddd69f77406b6"
 SYSTEM_DEB = Path("system-dev/pool/binderos-system_0.1.0~dev.24_amd64.deb")
 SYSTEM_SHA = "454a5f56de92985df8fa2fb7e4b68dd7ac7384b5386e6b9ae224417d5f94cc86"
-SYSTEM_INRELEASE = "409fcc207979936aa73621a2cc05ae5c2c850128bb793d8cfeb91d00ed4d7b9e"
 NUMBER = r"(?:0|[1-9][0-9]*)"
 BASE = {"index.html", "README.md", ".gitignore", ".github/workflows/pages.yml", "tools/verify.py",
         "dev/snapshots/.gitkeep", "keys/.gitkeep", "stable/.gitkeep"}
@@ -70,7 +72,11 @@ def inventory():
             require(not p.is_symlink(), "Symlinks not allowed")
         actual.update(str(Path(folder) / f) for f in names)
     versions = sorted((p.name for p in SNAPSHOTS.iterdir() if p.is_dir()), key=sequence)
-    allowed = BASE.copy()
+    allowed = BASE | {"tools/approval.py", "keys/approval.gpg", "approval.json", "approval.sig"}
+    for pkg in Path("system-dev/pool").glob("*.deb"):
+        require(re.fullmatch(r"binderos-system_[0-9]+\.[0-9]+\.[0-9]+~dev\.[1-9][0-9]*_amd64.deb",pkg.name),
+                "Unexpected payload")
+        allowed.add(str(pkg))
     if versions:
         allowed.update((str(KEY), str(OLD_DEB), str(PREVIOUS_DEB), str(DEV23_DEB), str(SYSTEM_DEB)))
         allowed.update(str(SYSTEM / file) for file in ("InRelease", "Release", INDEX))
@@ -179,10 +185,10 @@ def verify(version, current, fp, home):
     return deb
 
 
-def system_archive(fp, home):
+def system_archive(fp, home, version, current, expected, expiry):
     signed = SYSTEM / "InRelease"
     release = read(SYSTEM / "Release")
-    require(digest(read(signed)) == SYSTEM_INRELEASE, "Unapproved system index")
+    read(signed)
     signature(signed, release, fp, home)
     index = SYSTEM / INDEX
     previous = read(OLD_DEB, 100000)
@@ -193,11 +199,13 @@ def system_archive(fp, home):
     require(digest(dev23) == DEV23_SHA, "Modified Dev.23 package")
     payload = read(SYSTEM_DEB, 275376)
     require(digest(payload) == SYSTEM_SHA, "Unreviewed system binary")
-    control = subprocess.check_output(["dpkg-deb", "-f", SYSTEM_DEB]).rstrip()
+    require(digest(read(current,2097152)) == expected, "Wrong approved SHA256")
+    pool = {p:read(p,2097152) for p in Path("system-dev/pool").glob("*.deb")}
+    control = subprocess.check_output(["dpkg-deb", "-f", current]).rstrip()
     packages = read(index)
-    marker = (f"Filename: pool/{SYSTEM_DEB.name}\nSize: {len(payload)}\nSHA256: {SYSTEM_SHA}\n\n")
+    marker = (f"Filename: pool/{current.name}\nSize: {len(pool[current])}\nSHA256: {expected}\n\n")
     require(packages == control + b"\n" + marker.encode() and control.startswith(
-        b"Package: binderos-system\nVersion: 0.1.0~dev.24\nReplaces: binderos-platform (<< 0.1.0~dev.24)\nX-BinderOS-Apps: "),
+        f"Package: binderos-system\nVersion: {version}\n".encode()) and b"\nArchitecture: amd64\n" in control,
         "System package does not match the reviewed release")
     lines = release.decode("ascii").splitlines()
     require(len(lines) == 10 and lines[:6] == [
@@ -206,9 +214,10 @@ def system_archive(fp, home):
     ] and lines[8:] == ["SHA256:", f" {digest(packages)} {len(packages)} {INDEX}"], "Wrong Dev system release")
     start = parsedate_to_datetime(lines[6].removeprefix("Date: "))
     end = parsedate_to_datetime(lines[7].removeprefix("Valid-Until: "))
-    require(start <= datetime.now(timezone.utc) < end <= start + timedelta(days=7),
+    require(lines[6].startswith("Date: ") and lines[7].startswith("Valid-Until: ") and
+            start <= datetime.now(timezone.utc) < end <= min(expiry,start + timedelta(days=7)),
             "System test index expired")
-    return {signed: read(signed), SYSTEM / "Release": release, index: packages, SYSTEM_DEB: payload, OLD_DEB: previous, PREVIOUS_DEB: prior, DEV23_DEB: dev23}
+    return {signed: read(signed), SYSTEM / "Release": release, index: packages, **pool}
 
 
 # Mirror all corresponding Debian source files next to the binary.
@@ -261,13 +270,13 @@ SHA256 and direct downloads
 """
     tree[SOURCE / "README.txt"] = (guide + "".join(
         f"{digest(blob)}  {prefix}{path.name}\n" for path, blob in sorted(tree.items()))).encode()
+    require(digest(tree[SOURCE / "README.txt"]) == GUIDE, "Source guide changed")
     return tree
 
 
-def build():
+def assemble(decision):
     os.chdir(ROOT)
-    versions = inventory()
-    history(versions)
+    versions = sorted((p.name for p in SNAPSHOTS.iterdir() if p.is_dir()), key=sequence)
     if not versions:
         print("No approved Dev snapshot. Archive deployment disabled.")
         return
@@ -281,27 +290,38 @@ def build():
             "--no-autostart", "--no-default-keyring", "--keyring", KEY.resolve(),
             "--export-options", "export-minimal", "--export", fp], timeout=15)
         require(key == exported, "Expected only the approved minimal public key")
-        tree.update(system_archive(fp, home))
+        version, current, expected, expiry = decision
+        tree.update(system_archive(fp, home, version, current, expected, expiry))
         tree.update(module_sources())
         for version in versions:
             deb = verify(version, version == versions[-1], fp, home)
             tree[Path("dev/pool") / deb.name] = read(deb)
+    version = decision[0]
     latest = versions[-1]
     for path in files(latest)[:3]:
         tree[Path("dev") / path] = read(SNAPSHOTS / latest / path)
     page = Path("index.html").read_text()
     page = page.replace("No packages are available yet. No changes to your update settings are needed.",
-                        'Temporary test for installed BinderOS Dev.23. Dev.24 adds driver support for Synaptics '
-                        'input devices and fixes update checks with separately signed repositories. Restart after '
-                        'updating. No firmware or kernel image. '
+                        'Temporary test for BinderOS Dev. Please review the update in Software and restart afterwards. '
+                        'Includes the unchanged Dev.24 input modules. '
                         '<a href="system-dev/sources/dev24/README.txt">Linux module sources and notices</a>. '
                         'The separate VM probe is for QA only.')
-    page = page.replace("<dt>Dev</dt><dd>Inactive</dd>", f"<dt>Dev</dt><dd>0.1.0-dev.24</dd><dt>VM probe</dt><dd>{latest}</dd>")
+    page = page.replace("<dt>Dev</dt><dd>Inactive</dd>", f"<dt>Dev</dt><dd>{version.replace('~','-')}</dd><dt>VM probe</dt><dd>{latest}</dd>")
     require(latest in page and "Temporary test" in page, "Missing test-only label")
     tree[Path("index.html")] = page.encode()
     require(sum(map(len, tree.values())) < 900_000_000, "Pages size budget exceeded")
     manifest = "".join(f"{digest(tree[path])}  {path}\n" for path in sorted(tree))
     checksum = digest(manifest.encode())
+    return tree, manifest, checksum
+
+
+def build():
+    os.chdir(ROOT)
+    history(inventory())
+    with tempfile.TemporaryDirectory() as home:
+        *decision, approved = approval(os.environ["DEV_SIGNER_FINGERPRINT"], home)
+    tree, manifest, checksum = assemble(decision)
+    require(checksum == approved, "Pages tree does not match signed decision")
     site = Path("_site")
     site.mkdir()
     for path, data in tree.items():
@@ -311,6 +331,11 @@ def build():
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
             print("digest=" + checksum, file=out)
+            print("approved=" + approved, file=out)
+            for name,path in {"index": SYSTEM/"InRelease","release": SYSTEM/"Release",
+                              "packages": SYSTEM/INDEX,"deb": decision[1]}.items():
+                print(name+"="+digest(tree[path]),file=out)
+            print("filename="+decision[1].name,file=out)
 
 
 if __name__ == "__main__":
